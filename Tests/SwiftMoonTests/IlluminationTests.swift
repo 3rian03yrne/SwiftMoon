@@ -12,6 +12,7 @@ struct IlluminationTests {
 
     /// Ch. 48 low precision vs DE440s. Measured maximum is 0.33 pp.
     @Test func fractionMatchesDE440s() {
+        #expect(Fixture.shared.illumination.count == 500)
         var maxError = 0.0
         for sample in Fixture.shared.illumination {
             let result = Illumination.compute(jde: sample.jdTT)
@@ -31,6 +32,29 @@ struct IlluminationTests {
             var difference = abs(elongation - sample.elongation)
             difference = min(difference, 360 - difference)
             #expect(difference < 1.5, "jdTT \(sample.jdTT): \(difference)°")
+        }
+    }
+
+    /// The public API, from a UT `Date` through ΔT, against DE440s. Same
+    /// < 0.5 pp tolerance as the TT test above.
+    @Test func publicFractionMatchesDE440s() {
+        for sample in Fixture.shared.illumination {
+            let date = Date(timeIntervalSince1970: sample.unixUT1)
+            let result = SwiftMoon.illumination(at: date)
+            let error = abs(result.fraction - sample.fraction) * 100
+            #expect(error < 0.5, "jdTT \(sample.jdTT): \(error) pp")
+        }
+    }
+
+    /// `phaseAngle` and `fraction` describe the same geometry (eq. 48.1),
+    /// and `phaseAngle` stays in 0…180.
+    @Test func phaseAngleConsistentWithFraction() {
+        for sample in Fixture.shared.illumination {
+            let result = SwiftMoon.illumination(at: Date(timeIntervalSince1970: sample.unixUT1))
+            #expect(result.phaseAngle >= 0 && result.phaseAngle <= 180)
+            #expect(result.fraction >= 0 && result.fraction <= 1)
+            let expected = (1 + cos(result.phaseAngle * .pi / 180)) / 2
+            #expect(abs(result.fraction - expected) < 1e-9)
         }
     }
 

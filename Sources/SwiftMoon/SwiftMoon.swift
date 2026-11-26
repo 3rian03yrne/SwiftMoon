@@ -18,7 +18,21 @@ public enum SwiftMoon {
     /// The start is inclusive and the end exclusive: at the exact instant of
     /// a new moon, the new lunation has begun.
     public static func lunation(containing date: Date) -> LunationPeriod {
-        lunation(number: MoonPhases.lunationNumber(containing: JulianDay.ephemeris(date)))
+        // Find k in TT, then settle the boundary against the exact `Date`s that
+        // `newMoon(number:)` returns. The JDE → Date → JDE round trip can land
+        // tens of microseconds early, which would otherwise put the instant of
+        // a new moon in the previous lunation.
+        var k = MoonPhases.lunationNumber(containing: JulianDay.ephemeris(date))
+        var period = lunation(number: k)
+        while date < period.lunationStartDate {
+            k -= 1
+            period = lunation(number: k)
+        }
+        while date >= period.lunationEndDate {
+            k += 1
+            period = lunation(number: k)
+        }
+        return period
     }
 
     /// The lunation with Meeus lunation number `k` (0 = the new moon of

@@ -23,7 +23,7 @@ struct DeltaTTests {
     }
 
     /// The Espenak–Meeus pieces join without jumps of more than about a second.
-    @Test(arguments: [1600.0, 1700, 1800, 1860, 1900, 1920, 1941, 1961, 1986, 2005, 2050, 2150])
+    @Test(arguments: [-500.0, 500, 1600, 1700, 1800, 1860, 1900, 1920, 1941, 1961, 1986, 2005, 2050, 2150])
     func espenakMeeusContinuousAtBoundaries(year: Double) {
         let before = DeltaT.espenakMeeus(decimalYear: year - 1e-6)
         let after = DeltaT.espenakMeeus(decimalYear: year)

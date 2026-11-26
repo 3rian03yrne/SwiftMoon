@@ -55,6 +55,28 @@ struct YearBoundaryTests {
         #expect(SwiftMoon.newMoons(inYearContaining: utc(2089, 6, 1), calendar: kiritimati).last! < lastOf2089)
     }
 
+    /// A moon's index changes at the exact instant of its new moon (inclusive).
+    @Test func indexChangesAtNewMoonInstant() {
+        let moons = SwiftMoon.newMoons(inYearContaining: utc(2025, 7, 1), calendar: utcCalendar)
+        for (i, moon) in moons.enumerated() {
+            #expect(SwiftMoon.lunationIndex(for: moon, calendar: utcCalendar).index == i + 1)
+            #expect(SwiftMoon.lunationIndex(for: moon.addingTimeInterval(-0.001), calendar: utcCalendar).index == i)
+        }
+    }
+
+    /// Jan 1 00:00 local belongs to the new year (index 0, its own count);
+    /// one millisecond earlier is the old year's last moon.
+    @Test func januaryFirstMidnightStartsNewYear() {
+        let newYork = calendar("America/New_York")
+        let midnight = newYork.date(from: DateComponents(year: 2026, month: 1, day: 1))!
+        let atMidnight = SwiftMoon.lunationIndex(for: midnight, calendar: newYork)
+        let before = SwiftMoon.lunationIndex(for: midnight.addingTimeInterval(-0.001), calendar: newYork)
+        #expect(atMidnight.index == 0)
+        #expect(atMidnight.newMoonsInYear == SwiftMoon.newMoons(inYearContaining: midnight, calendar: newYork).count)
+        #expect(before.index == before.newMoonsInYear)
+        #expect(SwiftMoon.newMoons(inYearContaining: midnight, calendar: newYork).allSatisfy { $0 >= midnight })
+    }
+
     /// The year boundary is local midnight, including a zone with DST.
     @Test func yearBoundaryInLocalZone() {
         let newYork = calendar("America/New_York")
