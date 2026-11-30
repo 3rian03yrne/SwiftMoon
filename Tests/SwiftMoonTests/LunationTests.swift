@@ -55,6 +55,34 @@ struct LunationTests {
         #expect(SwiftMoon.lunation(containing: start.addingTimeInterval(-0.001)).lunationNumber == 316)
     }
 
+    /// Start is inclusive at every new moon, not just one: the instant
+    /// `newMoon(number:)` returns must begin lunation k and have age 0.
+    /// (The Date ↔ JDE round trip can land microseconds early; this caught
+    /// 40 failures in 1900–2100 before the fix.)
+    @Test func everyNewMoonStartsItsLunation() {
+        // Every k in 1900–2100, every third k out to ±30,000.
+        let ks = Set(Array(-1237...1250) + Array(stride(from: -30_000, through: 30_000, by: 3)))
+        for k in ks.sorted() {
+            let start = SwiftMoon.newMoon(number: k)
+            let lunation = SwiftMoon.lunation(containing: start)
+            #expect(lunation.lunationNumber == k, "k = \(k)")
+            #expect(SwiftMoon.age(at: start) == 0, "k = \(k)")
+            #expect(SwiftMoon.lunation(containing: start.addingTimeInterval(-0.001)).lunationNumber == k - 1)
+        }
+    }
+
+    /// Far from 2000 there is no oracle, but new moons must stay in order
+    /// and lunations a sensible length (k = ±30,000 is about 425 BC / AD 4425).
+    @Test func lunationsStayOrderedFarFromEpoch() {
+        var previous = SwiftMoon.newMoon(number: -30_000)
+        for k in -29_999...30_000 {
+            let moon = SwiftMoon.newMoon(number: k)
+            let days = moon.timeIntervalSince(previous) / 86_400
+            #expect(days > 29.2 && days < 29.9, "k = \(k): \(days) d")
+            previous = moon
+        }
+    }
+
     @Test func newMoonsInInterval() {
         let moons = SwiftMoon.newMoons(from: utc(2025, 1, 1), to: utc(2026, 1, 1))
         #expect(moons.count == 12)
@@ -100,5 +128,12 @@ struct LunationTests {
         let periods = SwiftMoon.getLunationPeriods(date: date)
         #expect(periods.count == 318)
         #expect(periods.last == SwiftMoon.lunation(containing: date))
+
+        // Before 2000 the list counts down from 0 and still ends on the date.
+        let early = utc(1970, 1, 1)
+        let earlyPeriods = SwiftMoon.getLunationPeriods(date: early)
+        #expect(earlyPeriods.prefix(3).map(\.lunationNumber) == [0, -1, -2])
+        #expect(earlyPeriods.last == SwiftMoon.lunation(containing: early))
+        #expect(earlyPeriods.count == 1 - SwiftMoon.lunation(containing: early).lunationNumber)
     }
 }

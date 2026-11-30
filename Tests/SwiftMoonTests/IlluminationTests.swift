@@ -12,6 +12,7 @@ struct IlluminationTests {
 
     /// Ch. 48 low precision vs DE440s. Measured maximum is 0.33 pp.
     @Test func fractionMatchesDE440s() {
+        #expect(Fixture.shared.illumination.count >= 100)
         var maxError = 0.0
         for sample in Fixture.shared.illumination {
             let result = Illumination.compute(jde: sample.jdTT)
@@ -31,6 +32,29 @@ struct IlluminationTests {
             var difference = abs(elongation - sample.elongation)
             difference = min(difference, 360 - difference)
             #expect(difference < 1.5, "jdTT \(sample.jdTT): \(difference)°")
+        }
+    }
+
+    /// The public API, from a UT `Date` through ΔT, against DE440s. Same
+    /// < 0.5 pp tolerance as the TT test above.
+    @Test func publicFractionMatchesDE440s() {
+        for sample in Fixture.shared.illumination {
+            let date = Date(timeIntervalSince1970: sample.unixUT1)
+            let result = SwiftMoon.illumination(at: date)
+            let error = abs(result.fraction - sample.fraction) * 100
+            #expect(error < 0.5, "jdTT \(sample.jdTT): \(error) pp")
+        }
+    }
+
+    /// The public `phaseAngle` against DE440s: 0 at full, 180 at new, i.e.
+    /// |180° − elongation| from the fixture's Skyfield elongation. Same 1.5°
+    /// tolerance as the elongation test.
+    @Test func phaseAngleMatchesDE440s() {
+        for sample in Fixture.shared.illumination {
+            let result = SwiftMoon.illumination(at: Date(timeIntervalSince1970: sample.unixUT1))
+            #expect(result.phaseAngle >= 0 && result.phaseAngle <= 180)
+            let expected = abs(180 - sample.elongation)
+            #expect(abs(result.phaseAngle - expected) < 1.5, "jdTT \(sample.jdTT): \(result.phaseAngle)° vs \(expected)°")
         }
     }
 

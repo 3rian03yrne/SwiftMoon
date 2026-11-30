@@ -23,7 +23,7 @@ struct DeltaTTests {
     }
 
     /// The Espenak–Meeus pieces join without jumps of more than about a second.
-    @Test(arguments: [1600.0, 1700, 1800, 1860, 1900, 1920, 1941, 1961, 1986, 2005, 2050, 2150])
+    @Test(arguments: [-500.0, 500, 1600, 1700, 1800, 1860, 1900, 1920, 1941, 1961, 1986, 2005, 2050, 2150])
     func espenakMeeusContinuousAtBoundaries(year: Double) {
         let before = DeltaT.espenakMeeus(decimalYear: year - 1e-6)
         let after = DeltaT.espenakMeeus(decimalYear: year)
@@ -57,5 +57,16 @@ struct DeltaTTests {
             #expect(error < 1, "year \(year): \(error) s")
         }
         print("ΔT table vs Skyfield: max " + String(format: "%.2f s", maxError))
+    }
+
+    /// `date(ephemeris:)` inverts `ephemeris(_:)` to within `Double` JD
+    /// precision (one ulp at JD 2.4e6 is ~40 µs), including far from 2000
+    /// where ΔT is hours and evaluating it at the TT year was off by ms.
+    @Test func ephemerisRoundTrip() {
+        for k in stride(from: -30_000, through: 30_000, by: 97) {
+            let jde = MoonPhases.newMoonJDE(k: k)
+            let back = JulianDay.ephemeris(JulianDay.date(ephemeris: jde))
+            #expect(abs(back - jde) <= 2 * jde.ulp, "k = \(k): \((back - jde) * 86_400) s")
+        }
     }
 }

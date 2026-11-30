@@ -40,12 +40,18 @@ enum JulianDay {
         return jd + DeltaT.seconds(decimalYear: decimalYear(jd)) / secondsPerDay
     }
 
-    /// Date (UT) for a Julian Ephemeris Day: JDE − ΔT.
+    /// Date (UT) for a Julian Ephemeris Day: solves UT = JDE − ΔT(UT), the
+    /// inverse of `ephemeris(_:)`.
     ///
-    /// ΔT is evaluated at the JDE itself; ΔT changes by well under a second
-    /// over the ~70 s difference, so no iteration is needed.
+    /// `ephemeris(_:)` evaluates ΔT at the UT year, so this must too.
+    /// Evaluating it at the TT year instead is off by ΔT × dΔT/dt: negligible
+    /// near 2000, milliseconds where ΔT is hours. Two fixed-point steps
+    /// converge to the limit of `Double` JD precision (~40 µs).
     static func date(ephemeris jde: Double) -> Date {
-        let deltaT = DeltaT.seconds(decimalYear: decimalYear(jde))
-        return date(ut: jde - deltaT / secondsPerDay)
+        var jd = jde - DeltaT.seconds(decimalYear: decimalYear(jde)) / secondsPerDay
+        for _ in 0..<2 {
+            jd = jde - DeltaT.seconds(decimalYear: decimalYear(jd)) / secondsPerDay
+        }
+        return date(ut: jd)
     }
 }
