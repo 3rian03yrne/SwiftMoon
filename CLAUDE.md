@@ -20,6 +20,7 @@ A pure-Swift library for Moon phases: true new moon instants, lunations, illumin
 - `Sources/SwiftMoon/Meeus/` (internal):
   - `MoonPhases.swift`: Meeus ch. 49 true new moon (`newMoonJDE(k:)`, in TT) and `lunationNumber(containing:)`.
   - `Illumination.swift`: Meeus ch. 48 low-precision illuminated fraction and signed phase angle.
+  - `Elongation.swift`: Moon (ch. 47, Table 47.A) minus Sun (ch. 25) apparent longitude. `SwiftMoon.elongation(at:)` pins it to the ch. 49 new moons, so it is 0° exactly at `newMoon(number:)`.
   - `JulianDay.swift`: Date ↔ JD and JDE. It works from Unix seconds and never uses `Calendar`.
   - `DeltaT.swift`: ΔT. Inside 1900–2101 it interpolates `DeltaTTable`; outside, it uses the Espenak–Meeus polynomials shifted to join the table.
   - `DeltaTTable.swift`: **generated**, don't edit by hand.
