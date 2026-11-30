@@ -58,4 +58,15 @@ struct DeltaTTests {
         }
         print("ΔT table vs Skyfield: max " + String(format: "%.2f s", maxError))
     }
+
+    /// `date(ephemeris:)` inverts `ephemeris(_:)` to within `Double` JD
+    /// precision (one ulp at JD 2.4e6 is ~40 µs), including far from 2000
+    /// where ΔT is hours and evaluating it at the TT year was off by ms.
+    @Test func ephemerisRoundTrip() {
+        for k in stride(from: -30_000, through: 30_000, by: 97) {
+            let jde = MoonPhases.newMoonJDE(k: k)
+            let back = JulianDay.ephemeris(JulianDay.date(ephemeris: jde))
+            #expect(abs(back - jde) <= 2 * jde.ulp, "k = \(k): \((back - jde) * 86_400) s")
+        }
+    }
 }

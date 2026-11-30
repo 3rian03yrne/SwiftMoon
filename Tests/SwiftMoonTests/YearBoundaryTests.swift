@@ -74,7 +74,11 @@ struct YearBoundaryTests {
         #expect(atMidnight.index == 0)
         #expect(atMidnight.newMoonsInYear == SwiftMoon.newMoons(inYearContaining: midnight, calendar: newYork).count)
         #expect(before.index == before.newMoonsInYear)
-        #expect(SwiftMoon.newMoons(inYearContaining: midnight, calendar: newYork).allSatisfy { $0 >= midnight })
+
+        // The old year's last moon is before midnight and not in the new list.
+        let lastOf2025 = SwiftMoon.newMoons(inYearContaining: midnight.addingTimeInterval(-1), calendar: newYork).last!
+        #expect(lastOf2025 < midnight)
+        #expect(!SwiftMoon.newMoons(inYearContaining: midnight, calendar: newYork).contains(lastOf2025))
     }
 
     /// The year boundary is local midnight, including a zone with DST.

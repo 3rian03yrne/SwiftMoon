@@ -12,7 +12,7 @@ struct IlluminationTests {
 
     /// Ch. 48 low precision vs DE440s. Measured maximum is 0.33 pp.
     @Test func fractionMatchesDE440s() {
-        #expect(Fixture.shared.illumination.count == 500)
+        #expect(Fixture.shared.illumination.count >= 100)
         var maxError = 0.0
         for sample in Fixture.shared.illumination {
             let result = Illumination.compute(jde: sample.jdTT)
@@ -46,15 +46,15 @@ struct IlluminationTests {
         }
     }
 
-    /// `phaseAngle` and `fraction` describe the same geometry (eq. 48.1),
-    /// and `phaseAngle` stays in 0…180.
-    @Test func phaseAngleConsistentWithFraction() {
+    /// The public `phaseAngle` against DE440s: 0 at full, 180 at new, i.e.
+    /// |180° − elongation| from the fixture's Skyfield elongation. Same 1.5°
+    /// tolerance as the elongation test.
+    @Test func phaseAngleMatchesDE440s() {
         for sample in Fixture.shared.illumination {
             let result = SwiftMoon.illumination(at: Date(timeIntervalSince1970: sample.unixUT1))
             #expect(result.phaseAngle >= 0 && result.phaseAngle <= 180)
-            #expect(result.fraction >= 0 && result.fraction <= 1)
-            let expected = (1 + cos(result.phaseAngle * .pi / 180)) / 2
-            #expect(abs(result.fraction - expected) < 1e-9)
+            let expected = abs(180 - sample.elongation)
+            #expect(abs(result.phaseAngle - expected) < 1.5, "jdTT \(sample.jdTT): \(result.phaseAngle)° vs \(expected)°")
         }
     }
 

@@ -53,13 +53,16 @@ public enum SwiftMoon {
     /// Instants of every new moon in the half-open interval `[start, end)`.
     public static func newMoons(from start: Date, to end: Date) -> [Date] {
         guard start < end else { return [] }
-        var k = lunation(containing: start).lunationNumber
-        var result: [Date] = []
-        var moon = newMoon(number: k)
+        // The lunation containing `start` begins at or before it, so the
+        // first new moon in range is its start (if equal) or its end.
+        let first = lunation(containing: start)
+        var k = first.lunationNumber
+        var moon = first.lunationStartDate
         if moon < start {
             k += 1
-            moon = newMoon(number: k)
+            moon = first.lunationEndDate
         }
+        var result: [Date] = []
         while moon < end {
             result.append(moon)
             k += 1
