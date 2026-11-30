@@ -52,13 +52,13 @@ struct IlluminationTests {
         }
     }
 
-    /// For every lunation in the fixture, elongation is in [0°, 1°) at
+    /// For every lunation in the fixture, elongation is exactly 0° at
     /// `newMoon(number:)` and in (359°, 360°) one minute before it.
     @Test func elongationCrossesZeroAtNewMoon() {
         for moon in Fixture.shared.newMoons {
             let instant = SwiftMoon.newMoon(number: moon.k)
             let at = SwiftMoon.illumination(at: instant).elongation
-            #expect(at >= 0 && at < 1, "k \(moon.k): \(at)° at new moon")
+            #expect(at == 0, "k \(moon.k): \(at)° at new moon")
             let before = SwiftMoon.illumination(at: instant.addingTimeInterval(-60)).elongation
             #expect(before > 359 && before < 360, "k \(moon.k): \(before)° 1 min before")
         }
@@ -114,8 +114,8 @@ struct IlluminationTests {
     }
 
     /// The public `phaseAngle` against DE440s: 0 at full, 180 at new, i.e.
-    /// |180° − elongation| from the fixture's Skyfield elongation. Same 1.5°
-    /// tolerance as the elongation test.
+    /// |180° − elongation| from the fixture's Skyfield elongation. The 1.5°
+    /// tolerance covers the ch. 48 mean elongation that `phaseAngle` uses.
     @Test func phaseAngleMatchesDE440s() {
         for sample in Fixture.shared.illumination {
             let result = SwiftMoon.illumination(at: Date(timeIntervalSince1970: sample.unixUT1))

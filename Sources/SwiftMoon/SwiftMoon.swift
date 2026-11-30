@@ -195,7 +195,9 @@ extension SwiftMoon {
     public struct MoonIllumination: Sendable, Hashable {
         /// Illuminated fraction of the disk, 0…1.
         public let fraction: Double
-        /// Sun–Moon phase angle i in degrees, 0 (full) … 180 (new).
+        /// Sun–Moon phase angle i in degrees, 0 (full) … 180 (new), from
+        /// Meeus ch. 48 (low precision). It is not derived from `elongation`,
+        /// so it can differ from |180° − elongation| by up to about 0.5°.
         public let phaseAngle: Double
         /// Phase on a 0..<360° scale: 0 new, 90 first quarter, 180 full,
         /// 270 last quarter. The Moon's apparent ecliptic longitude minus the
