@@ -11,7 +11,9 @@ The calculations follow Jean Meeus, *Astronomical Algorithms* (2nd ed.). They ha
 | New moon instants (ch. 49), TT | 3.6 s | 17.2 s |
 | New moon instants, UTC | | 17.2 s |
 | Illuminated fraction (ch. 48, low precision) | 0.09 pp | 0.31 pp |
-| Phase elongation | | < 1.5° |
+| Phase elongation (ch. 47 Moon, ch. 25 Sun) | | 0.006° |
+
+`elongation` is exactly 0° at each `newMoon(number:)` instant, so `isWaxing` changes at the same instant as `lunation(containing:)`.
 
 Converting from Terrestrial Time to UTC needs ΔT. For 1900–2101, SwiftMoon interpolates a yearly ΔT table generated from [Skyfield](https://rhodesmill.org/skyfield/). Outside that range it uses the Espenak–Meeus polynomials. ΔT values after today are predictions, so future instants may move by a few seconds as Earth's rotation is measured.
 

@@ -23,16 +23,83 @@ struct IlluminationTests {
         print("Meeus ch. 48 illumination vs DE440s: max " + String(format: "%.3f pp", maxError))
     }
 
-    /// Elongation should agree with Skyfield's moon_phase to a degree or so,
-    /// enough for the app's 22.5°-wide phase bins.
+    /// Elongation against Skyfield's moon_phase. Ch. 47 / ch. 25 measured
+    /// max 0.0108° raw and 0.0060° after pinning to the ch. 49 new moons.
     @Test func elongationMatchesDE440s() {
+        var maxRaw = 0.0
+        var maxPublic = 0.0
         for sample in Fixture.shared.illumination {
+            let raw = angularDistance(Elongation.apparent(jde: sample.jdTT), sample.elongation)
+            maxRaw = max(maxRaw, raw)
+            #expect(raw < 0.02, "jdTT \(sample.jdTT): \(raw)°")
+
             let date = Date(timeIntervalSince1970: sample.unixUT1)
             let elongation = SwiftMoon.illumination(at: date).elongation
-            var difference = abs(elongation - sample.elongation)
-            difference = min(difference, 360 - difference)
-            #expect(difference < 1.5, "jdTT \(sample.jdTT): \(difference)°")
+            let difference = angularDistance(elongation, sample.elongation)
+            maxPublic = max(maxPublic, difference)
+            #expect(difference < 0.02, "jdTT \(sample.jdTT): \(difference)°")
         }
+        print("Elongation vs DE440s: raw max " + String(format: "%.4f°", maxRaw)
+            + ", public max " + String(format: "%.4f°", maxPublic))
+    }
+
+    /// The raw ch. 47 / ch. 25 elongation at the DE440s new moon instants,
+    /// where it should be 0. Measured max 38.6″ (about 76 s of Moon motion).
+    @Test func rawElongationNearZeroAtDE440sNewMoons() {
+        for moon in Fixture.shared.newMoons {
+            let arcsec = angularDistance(Elongation.apparent(jde: moon.jdTT), 0) * 3600
+            #expect(arcsec < 45, "k \(moon.k): \(arcsec)″")
+        }
+    }
+
+    /// For every lunation in the fixture, elongation is in [0°, 1°) at
+    /// `newMoon(number:)` and in (359°, 360°) one minute before it.
+    @Test func elongationCrossesZeroAtNewMoon() {
+        for moon in Fixture.shared.newMoons {
+            let instant = SwiftMoon.newMoon(number: moon.k)
+            let at = SwiftMoon.illumination(at: instant).elongation
+            #expect(at >= 0 && at < 1, "k \(moon.k): \(at)° at new moon")
+            let before = SwiftMoon.illumination(at: instant.addingTimeInterval(-60)).elongation
+            #expect(before > 359 && before < 360, "k \(moon.k): \(before)° 1 min before")
+        }
+    }
+
+    /// `isWaxing` agrees with `lunation(containing:)` within ±1 min of every
+    /// new moon in the fixture: waning before the instant, waxing from it on.
+    @Test func isWaxingAgreesWithLunationAroundNewMoon() {
+        for moon in Fixture.shared.newMoons {
+            let instant = SwiftMoon.newMoon(number: moon.k)
+            for offset in stride(from: -60.0, through: 60.0, by: 5.0) {
+                let date = instant.addingTimeInterval(offset)
+                let inNewLunation = SwiftMoon.lunation(containing: date).lunationNumber == moon.k
+                #expect(inNewLunation == (offset >= 0))
+                #expect(
+                    SwiftMoon.illumination(at: date).isWaxing == inNewLunation,
+                    "k \(moon.k), offset \(offset) s"
+                )
+            }
+        }
+    }
+
+    /// The downstream app's reproduction: minutes after a new moon that
+    /// elongation still reads > 180°, and before it already < 180°. Was 37
+    /// and 32 with ch. 48 elongation.
+    @Test func downstreamReproduction() {
+        var worstAfter = 0.0
+        var worstBefore = 0.0
+        for k in 250...330 {
+            let t = SwiftMoon.newMoon(number: k)
+            var m = 0.0
+            while SwiftMoon.illumination(at: t.addingTimeInterval(m * 60)).elongation > 180 && m < 300 { m += 1 }
+            worstAfter = max(worstAfter, m)
+            var b = 0.0
+            while SwiftMoon.illumination(at: t.addingTimeInterval(-b * 60)).elongation < 180 && b < 300 { b += 1 }
+            worstBefore = max(worstBefore, b)
+        }
+        // b = 0 is the new moon itself, which reads 0°, so the before-loop
+        // always takes one step.
+        #expect(worstAfter == 0)
+        #expect(worstBefore == 1)
     }
 
     /// The public API, from a UT `Date` through ΔT, against DE440s. Same
@@ -88,4 +155,10 @@ struct IlluminationTests {
         }
         #expect(sawWaning)
     }
+}
+
+/// Smallest separation between two angles in degrees, 0…180.
+private func angularDistance(_ a: Double, _ b: Double) -> Double {
+    let d = abs(a - b).truncatingRemainder(dividingBy: 360)
+    return min(d, 360 - d)
 }

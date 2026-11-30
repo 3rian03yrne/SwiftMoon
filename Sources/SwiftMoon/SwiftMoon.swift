@@ -4,6 +4,7 @@
 //
 //  Public, Swift-only API. All astronomy lives in `Meeus/`:
 //  true new moons from Meeus ch. 49, illumination from ch. 48 (low precision),
+//  elongation from ch. 47 (Moon) and ch. 25 (Sun),
 //  TT → UT with the Espenak–Meeus ΔT polynomials.
 //
 
@@ -106,16 +107,44 @@ public enum SwiftMoon {
     // MARK: Illumination and phase
 
     /// Illuminated fraction and phase of the Moon at `date` (geocentric).
+    ///
+    /// `fraction` and `phaseAngle` come from Meeus ch. 48 (low precision).
+    /// `elongation` comes from the Moon's and Sun's apparent longitudes
+    /// (ch. 47 and ch. 25) and is pinned to the ch. 49 new moons, so it is 0°
+    /// exactly at `newMoon(number:)` and `isWaxing` flips with
+    /// `lunation(containing:)`.
     public static func illumination(at date: Date) -> MoonIllumination {
         let result = Illumination.compute(jde: JulianDay.ephemeris(date))
         // Meeus's i is 180° − D − …, with D the mean elongation reduced to
         // 0..<360°, so 180° − i is the elongation on the full circle.
-        let elongation = Illumination.normalized(180 - result.signedPhaseAngle)
+        let meanElongation = Illumination.normalized(180 - result.signedPhaseAngle)
         return MoonIllumination(
             fraction: result.fraction,
-            phaseAngle: abs(180 - elongation),
-            elongation: elongation
+            phaseAngle: abs(180 - meanElongation),
+            elongation: elongation(at: date)
         )
+    }
+
+    /// Ch. 47 / ch. 25 elongation, with its residual at the two bounding
+    /// ch. 49 new moons removed by linear interpolation across the lunation.
+    ///
+    /// The raw residual at a new moon is at most about 40″ (the ch. 25 Sun is
+    /// good to about 0.01°), so the correction is under 0.012° everywhere.
+    /// Without it the zero crossing could sit up to about 80 s from
+    /// `newMoon(number:)`.
+    static func elongation(at date: Date) -> Double {
+        let lunation = lunation(containing: date)
+        let start = lunation.lunationStartDate
+        let end = lunation.lunationEndDate
+        let raw = Elongation.apparent(jde: JulianDay.ephemeris(date))
+        let atStart = Elongation.apparent(jde: JulianDay.ephemeris(start))
+        let atEnd = Elongation.apparent(jde: JulianDay.ephemeris(end))
+        // Residual at the end relative to the start, wrapped to −180…180.
+        var drift = Illumination.normalized(atEnd - atStart)
+        if drift > 180 { drift -= 360 }
+        let fraction = date.timeIntervalSince(start) / end.timeIntervalSince(start)
+        // At `start` this is exactly raw − raw = 0.
+        return Illumination.normalized(raw - atStart - fraction * drift)
     }
 
     // MARK: Deprecated (SwiftMoon 1.x)
@@ -169,10 +198,13 @@ extension SwiftMoon {
         /// Sun–Moon phase angle i in degrees, 0 (full) … 180 (new).
         public let phaseAngle: Double
         /// Phase on a 0..<360° scale: 0 new, 90 first quarter, 180 full,
-        /// 270 last quarter.
+        /// 270 last quarter. The Moon's apparent ecliptic longitude minus the
+        /// Sun's (Meeus ch. 47 and ch. 25), within about 0.01° of DE440s.
+        /// It is 0° at exactly `SwiftMoon.newMoon(number:)` and rises through
+        /// the lunation, so it agrees with `lunation(containing:)`.
         public let elongation: Double
 
-        /// True between new and full moon.
+        /// True from new moon (inclusive) until `elongation` reaches 180°.
         public var isWaxing: Bool { elongation < 180 }
     }
 }
